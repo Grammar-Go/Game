@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>GrammarGo: Situational English Flashcards</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1E2A5E 0%, #2A3F7A 100%);
+            font-family: 'Poppins', 'Segoe UI', system-ui, 'Roboto', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+
+        /* контейнер игры с широкой тёмно-синей оконтовкой и стеклом */
+        .game-container {
+            max-width: 800px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(8px);
+            border-radius: 2.5rem;
+            border: 2px solid rgba(255, 215, 100, 0.5);
+            box-shadow: 0 30px 45px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+            padding: 1.5rem 1.2rem 2rem 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .game-header {
+            text-align: center;
+            margin-bottom: 1.2rem;
+        }
+        .game-header h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(135deg, #FFE6B0, #FFB347, #FF8C42);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+            font-weight: 800;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .game-header h1::before {
+            content: "🎴";
+            font-size: 2rem;
+            background: none;
+            -webkit-background-clip: unset;
+            color: #FFD966;
+        }
+        .game-header p {
+            color: #F0EBD8;
+            font-weight: 500;
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-top: 0.2rem;
+        }
+
+        /* панель выбора темы и уровня */
+        .settings-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            background: rgba(10, 20, 45, 0.6);
+            backdrop-filter: blur(4px);
+            padding: 0.5rem 1rem;
+            border-radius: 60px;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 180, 70, 0.5);
+        }
+        .topic-group, .level-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #0F1F3F;
+            padding: 0.3rem 1rem;
+            border-radius: 40px;
+        }
+        .topic-group span, .level-group span {
+            font-weight: 600;
+            color: #FFD966;
+            font-size: 0.8rem;
+        }
+        #topicSelect, #levelSelect {
+            background: #FFF5E6;
+            border: none;
+            padding: 0.3rem 0.8rem;
+            border-radius: 30px;
+            font-family: inherit;
+            font-weight: 600;
+            color: #1E3C72;
+            cursor: pointer;
+            outline: none;
+            font-size: 0.8rem;
+        }
+        #levelSelect {
+            background: #E6DFC7;
+            cursor: default;
+            opacity: 0.8;
+        }
+
+        /* прогресс-бар */
+        .progress-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 1rem;
+            background: rgba(0,0,0,0.3);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+        }
+        .card-counter {
+            background: #FFB347;
+            color: #1E2A5E;
+            padding: 0.2rem 1rem;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .progress-bar-container {
+            flex: 1;
+            height: 10px;
+            background: #2C3E66;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #FFB347, #FF8C42);
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        .shuffle-btn {
+            background: #FFD966;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 0.3rem 1rem;
+            border-radius: 40px;
+            font-weight: 700;
+            color: #1E2A5E;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .shuffle-btn:hover {
+            background: #FFC107;
+            transform: scale(0.96);
+        }
+
+        /* ========== ИСПРАВЛЕННАЯ АНИМАЦИЯ ПЕРЕВОРОТА ========== */
+        /* Контейнер карточки с 3D перспективой */
+        .flip-card {
+            background-color: transparent;
+            width: 100%;
+            min-height: 520px;
+            perspective: 1800px;
+            margin-bottom: 1.8rem;
+            cursor: pointer;
+        }
+        /* Внутренний блок — сам 3D-объект */
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 520px;
+            text-align: center;
+            transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            transform-style: preserve-3d;
+            border-radius: 2rem;
+        }
+        /* Класс .flipped поворачивает внутренний блок */
+        .flip-card-inner.flipped {
+            transform: rotateY(180deg);
+        }
+        /* Передняя и задняя стороны */
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            min-height: 520px;
+            backface-visibility: hidden;
+            border-radius: 2rem;
+            padding: 1.8rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            background: linear-gradient(145deg, #FFFFFF, #FDF8F0);
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,240,0.8);
+            border: 1px solid rgba(255, 200, 100, 0.6);
+        }
+        /* Передняя сторона (видна по умолчанию) */
+        .front {
+            transform: rotateY(0deg);
+        }
+        /* Задняя сторона изначально развернута на 180 градусов */
+        .back {
+            background: linear-gradient(135deg, #FFF9EF, #FFF2E0);
+            transform: rotateY(180deg);
+            justify-content: center;
+        }
+        /* ================================================== */
+
+        .card-emoji {
+            font-size: 4.5rem;
+            text-align: center;
+            margin-bottom: 1rem;
+            background: linear-gradient(145deg, #FFE6C7, #FFD3A5);
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 18px rgba(0,0,0,0.2);
+            border: 3px solid #FFB347;
+        }
+        .situation-block, .task-block, .grammar-block {
+            width: 100%;
+            text-align: left;
+            margin-bottom: 1rem;
+            background: rgba(255, 248, 235, 0.8);
+            padding: 0.7rem 1rem;
+            border-radius: 1.2rem;
+            border-left: 8px solid;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            transition: all 0.2s;
+        }
+        .situation-block { border-left-color: #2A6DFF; background: #F0F8FF; }
+        .task-block { border-left-color: #FF8C42; background: #FFF5EB; }
+        .grammar-block { border-left-color: #2ECC71; background: #F0FFF0; }
+        .difficulty-badge {
+            display: inline-block;
+            background: #FF4D4D;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 0.2rem 0.7rem;
+            border-radius: 30px;
+            margin-left: 8px;
+            vertical-align: middle;
+            letter-spacing: 0.5px;
+        }
+        .block-label {
+            font-weight: 800;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.3rem;
+            display: block;
+        }
+        .situation-label { color: #1E5AB5; }
+        .task-label { color: #D9651A; }
+        .grammar-label { color: #1E8F4A; }
+        .block-text {
+            font-size: 1rem;
+            line-height: 1.45;
+            color: #1F2A44;
+            font-weight: 500;
+        }
+        .back h3 {
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            color: #C25D00;
+            border-bottom: 4px solid #FFB347;
+            display: inline-block;
+            padding-bottom: 0.3rem;
+        }
+        .answer-text {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #2C3E66;
+            background: #FFF2DF;
+            padding: 1rem 1.2rem;
+            border-radius: 2rem;
+            line-height: 1.4;
+            text-align: center;
+            margin-top: 1rem;
+            width: 100%;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #FFC48A;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .flip-hint {
+            margin-top: 1rem;
+            font-size: 0.7rem;
+            color: #A67B4E;
+            background: #FFF3E0;
+            padding: 0.2rem 1rem;
+            border-radius: 30px;
+        }
+
+        .button-panel {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin: 0.5rem 0 1rem;
+        }
+        .ctrl-btn {
+            background: #2C3E66;
+            border: none;
+            padding: 0.7rem 1.8rem;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1rem;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 8px 14px rgba(0, 0, 0, 0.2);
+            color: white;
+            border: 1px solid #FFB34799;
+        }
+        .ctrl-btn:active { transform: scale(0.95); }
+        .ctrl-btn:hover {
+            background: #405d8c;
+            transform: translateY(-2px);
+        }
+        .flip-btn {
+            background: #FF8C42;
+            color: #2C1A0A;
+            border-color: #FFD966;
+        }
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #E0D6B0;
+            margin-top: 1rem;
+        }
+        @media (max-width: 600px) {
+            .front, .back { padding: 1rem; min-height: 520px; }
+            .answer-text { font-size: 1.2rem; }
+            .block-text { font-size: 0.85rem; }
+            .card-emoji { width: 70px; height: 70px; font-size: 3rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="game-header">
+        <h1>GrammarGo</h1>
+        <p>🗣️ ситуация → задание → грамматический ключ → ответ</p>
+    </div>
+
+    <div class="settings-bar">
+        <div class="topic-group">
+            <span>📚 Тема:</span>
+            <select id="topicSelect">
+                <option value="school">🏫 Школьная жизнь</option>
+                <option value="cafe">☕ В кафе</option>
+                <option value="travel">✈️ Путешествия</option>
+            </select>
+        </div>
+        <div class="level-group">
+            <span>⚡ Уровень:</span>
+            <select id="levelSelect">
+                <option>A2</option>
+                <option>B1</option>
+                <option>B2</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="progress-area">
+        <span class="card-counter" id="cardCounter">1 / 25</span>
+        <div class="progress-bar-container">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <button class="shuffle-btn" id="shuffleBtn">🔄 Перемешать</button>
+    </div>
+
+    <!-- Flip карточка с исправленной структурой -->
+    <div class="flip-card" id="flipCard">
+        <div class="flip-card-inner" id="flipInner">
+            <div class="front">
+                <div class="card-emoji" id="cardEmoji">📝</div>
+                <div class="situation-block">
+                    <span class="block-label situation-label">📌 СИТУАЦИЯ:</span>
+                    <div class="block-text" id="situationText"></div>
+                </div>
+                <div class="task-block">
+                    <span class="block-label task-label">🎯 ЗАДАНИЕ:</span>
+                    <div class="block-text" id="taskText"></div>
+                </div>
+                <div class="grammar-block">
+                    <span class="block-label grammar-label">⚙️ ГРАММАТИЧЕСКИЙ КЛЮЧ:</span>
+                    <div class="block-text" id="grammarText"></div>
+                </div>
+                <div class="flip-hint">👆 нажми на карточку или кнопку Flip</div>
+            </div>
+            <div class="back">
+                <h3>✅ ПРАВИЛЬНЫЙ ОТВЕТ</h3>
+                <div class="answer-text" id="backText"></div>
+                <div class="flip-hint">✨ английская фраза для ситуации</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="button-panel">
+        <button class="ctrl-btn" id="prevBtn">◀ НАЗАД</button>
+        <button class="ctrl-btn flip-btn" id="flipBtn">🃏 ПЕРЕВЕРНУТЬ</button>
+        <button class="ctrl-btn" id="nextBtn">ДАЛЕЕ ▶</button>
+    </div>
+    <footer>💡 Выбери тему, учи фразы в контексте. ★ Сложные задания отмечены красным значком.</footer>
+</div>
+
+<script>
+    // ---------- ОСНОВНЫЕ КАРТОЧКИ (20 обычных) + 5 сложных на каждую тему ----------
+    // Школьная жизнь: 20 обычных + 5 сложных
+    const schoolBase = [
+        { situation: "Вы находитесь в классе. Ваша любимая ручка упала и сломалась, а нужно срочно что-то записать.", task: "Попросите соседа по парте одолжить вам запасную ручку.", grammar: "Используйте вежливую просьбу с 'Could you please...?'", emoji: "✒️", answer: "Could you please lend me a spare pen?", difficult: false },
+        { situation: "На уроке английского учитель использует новое слово, значение которого вам неизвестно.", task: "Вежливо попросите учителя объяснить это слово.", grammar: "Примените конструкцию 'Could you explain... please?'", emoji: "📖", answer: "Could you explain this word, please?", difficult: false },
+        { situation: "Ваш друг сидит с грустным лицом, ничего не говорит и выглядит подавленным.", task: "Предложите свою помощь и спросите, что случилось.", grammar: "Используйте вопрос 'Is something wrong?' + предложение помощи.", emoji: "😔", answer: "Is something wrong? Can I help you?", difficult: false },
+        { situation: "В библиотеке вы случайно уронили стопку книг с полки.", task: "Попросите рядом стоящего человека помочь вам поднять книги.", grammar: "Вежливая просьба с 'Could you help me...?'", emoji: "📚", answer: "Could you help me pick up these books, please?", difficult: false },
+        { situation: "Вы забыли калькулятор на важном экзамене по математике.", task: "Попросите соседа по парте одолжить вам запасной калькулятор.", grammar: "Используйте 'Could I borrow...?' для вежливой просьбы.", emoji: "🧮", answer: "Could I borrow your calculator, please?", difficult: false },
+        { situation: "После просмотра фильма друзья спрашивают ваше мнение. Фильм показался вам скучным.", task: "Выразите своё мнение, начиная с 'I think...'", grammar: "Фраза мнения: I think + прилагательное.", emoji: "🎬", answer: "I think the movie was boring.", difficult: false },
+        { situation: "Вы услышали новую песню любимой группы, она вам очень нравится.", task: "Скажите об этом друзьям, начав с 'I think'.", grammar: "Конструкция I think + положительная оценка.", emoji: "🎵", answer: "I think the new song is great.", difficult: false },
+        { situation: "Друг утверждает, что предстоящий экзамен лёгкий, но вы с этим не согласны.", task: "Выразите несогласие вежливо.", grammar: "Отрицательная форма 'I don't think...'", emoji: "📝", answer: "I don't think the exam is easy.", difficult: false },
+        { situation: "В дискуссии о здоровье кто-то сказал: «Здоровье — это самое главное».", task: "Согласитесь с этим утверждением.", grammar: "Выражение согласия: 'I agree that...'", emoji: "❤️", answer: "I agree that health is very important.", difficult: false },
+        { situation: "Учитель говорит слишком быстро, и вы ничего не успеваете понять.", task: "Попросите его говорить медленнее.", grammar: "Вежливая просьба 'Could you please speak more slowly?'", emoji: "🐢", answer: "Could you please speak more slowly?", difficult: false },
+        { situation: "Вы не расслышали домашнее задание, потому что отвлеклись.", task: "Вежливо переспросите учителя.", grammar: "Фраза 'Sorry, could you repeat... please?'", emoji: "📢", answer: "Sorry, could you repeat the homework, please?", difficult: false },
+        { situation: "Вы не уверены в произношении нового слова на уроке.", task: "Попросите учителя произнести его ещё раз.", grammar: "Вопрос 'Sorry, how do you pronounce this word?'", emoji: "🔊", answer: "Sorry, how do you pronounce this word?", difficult: false },
+        { situation: "Вы хотите узнать точное время начала фильма в кинотеатре.", task: "Спросите у кассира вежливо.", grammar: "Конструкция 'Could you tell me what time...?'", emoji: "🎟️", answer: "Could you tell me what time the movie starts?", difficult: false },
+        { situation: "Учитель дал задание, но вы не поняли, куда его нужно сдать.", task: "Уточните, куда отправить работу.", grammar: "Вопрос 'Sorry, where should I submit...?'", emoji: "📬", answer: "Sorry, where should I submit the homework?", difficult: false },
+        { situation: "Вам нужно выйти из класса на минутку.", task: "Вежливо попросите разрешения у учителя.", grammar: "Фраза 'May I...?' или 'Could I...?'", emoji: "🚪", answer: "Could I step out for a moment, please?", difficult: false },
+        { situation: "Вы не поняли объяснение на доске.", task: "Попросите учителя повторить ещё раз.", grammar: "Вежливая просьба 'Could you explain that again?'", emoji: "📖", answer: "Could you explain that again, please?", difficult: false },
+        { situation: "Вам нужно заточить карандаш.", task: "Спросите у соседа, есть ли у него точилка.", grammar: "Вопрос 'Do you have a...?' + please.", emoji: "✏️", answer: "Do you have a sharpener, please?", difficult: false },
+        { situation: "Вы хотите одолжить у одноклассника ластик.", task: "Попросите вежливо.", grammar: "Could I borrow your eraser?", emoji: "🧽", answer: "Could I borrow your eraser, please?", difficult: false },
+        { situation: "Вы опоздали на урок.", task: "Извинитесь и объясните причину.", grammar: "Фраза 'I'm sorry I'm late because...'", emoji: "⏰", answer: "I'm sorry I'm late because of the bus.", difficult: false },
+        { situation: "Учитель спрашивает, есть ли вопросы.", task: "Спросите о значении фразового глагола.", grammar: "Вопрос с 'Could you explain the phrasal verb...?'", emoji: "❓", answer: "Could you explain the phrasal verb 'give up'?", difficult: false }
+    ];
+    const schoolDifficult = [
+        { situation: "Вы участвуете в дебатах на уроке и должны оппонировать аргумент оппонента.", task: "Выразите вежливое несогласие, используя сложную конструкцию с 'I beg to differ' и объясните почему.", grammar: "Фраза несогласия высокого уровня: 'I beg to differ, but...'", emoji: "🎙️", answer: "I beg to differ, but I don't think that's entirely accurate.", difficult: true },
+        { situation: "Учитель попросил сделать презентацию о глобальном потеплении, вы хотите взять дополнительное время.", task: "Попросите отсрочку с аргументацией.", grammar: "Фраза 'Would it be possible to have an extension because...?'", emoji: "🌍", answer: "Would it be possible to have an extension because I need more time for research?", difficult: true },
+        { situation: "Вы заметили ошибку в учебнике на странице 50.", task: "Вежливо сообщите учителю и предложите исправление.", grammar: "Условное предложение: 'I think there might be a mistake...'", emoji: "📘", answer: "I think there might be a mistake on page 50. Shouldn't it be 'affect' instead of 'effect'?", difficult: true },
+        { situation: "Вы хотите порекомендовать однокласснику эффективный метод запоминания слов.", task: "Дайте совет, используя 'If I were you, I would...'", grammar: "Сослагательное наклонение для совета.", emoji: "🧠", answer: "If I were you, I would use flashcards with spaced repetition.", difficult: true },
+        { situation: "Учитель спросил сложный вопрос, и вы не знаете ответа, но хотите сохранить лицо.", task: "Вежливо признайте, что не знаете, но пообещайте найти информацию.", grammar: "Фраза 'That's a great question. I'm not entirely sure, but I'll look it up.'", emoji: "🤔", answer: "That's a great question. I'm not entirely sure, but I'll look it up and get back to you.", difficult: true }
+    ];
+
+    // Кафе: 20 обычных + 5 сложных
+    const cafeBase = [
+        { situation: "Вы зашли в кафе и хотите заказать капучино.", task: "Сделайте заказ бариста.", grammar: "Используйте 'Could I have... please?'", emoji: "☕", answer: "Could I have a cappuccino, please?", difficult: false },
+        { situation: "Вы с другом, хотите две чашки чёрного кофе.", task: "Сделайте заказ.", grammar: "Фраза 'Could we have two black coffees?'", emoji: "🥤", answer: "Could we have two black coffees, please?", difficult: false },
+        { situation: "Вы не уверены, есть ли веганские десерты.", task: "Вежливо спросите официанта.", grammar: "Вопрос 'Do you have any vegan desserts?'", emoji: "🍰", answer: "Do you have any vegan desserts?", difficult: false },
+        { situation: "Вам принесли не тот напиток (чай вместо кофе).", task: "Укажите на ошибку вежливо.", grammar: "Фраза 'Sorry, I ordered a coffee, not tea.'", emoji: "😕", answer: "Sorry, I ordered a coffee, not tea.", difficult: false },
+        { situation: "Вы хотите попросить счёт.", task: "Подзовите официанта и попросите счёт.", grammar: "Вежливая просьба 'Could I have the bill, please?'", emoji: "🧾", answer: "Could I have the bill, please?", difficult: false },
+        { situation: "Вы хотите заказать круассан.", task: "Скажите официанту.", grammar: "Фраза 'I'd like a croissant, please.'", emoji: "🥐", answer: "I'd like a croissant, please.", difficult: false },
+        { situation: "Вам нужно дольше времени, чтобы выбрать.", task: "Попросите подойти позже.", grammar: "Вежливая фраза 'Could you give us a few more minutes?'", emoji: "⏳", answer: "Could you give us a few more minutes?", difficult: false },
+        { situation: "Вы хотите оплатить картой.", task: "Спросите, принимают ли карты.", grammar: "Вопрос 'Do you accept credit cards?'", emoji: "💳", answer: "Do you accept credit cards?", difficult: false },
+        { situation: "Ваш заказ задерживается.", task: "Вежливо поинтересуйтесь, когда будет готово.", grammar: "Фраза 'Excuse me, how much longer will it take?'", emoji: "⏱️", answer: "Excuse me, how much longer will it take?", difficult: false },
+        { situation: "Вы хотите добавить сахар в кофе.", task: "Попросите сахар у официанта.", grammar: "Could I have some sugar, please?", emoji: "🍬", answer: "Could I have some sugar, please?", difficult: false },
+        { situation: "Вы пришли с другом, но столиков нет.", task: "Спросите, можно ли подождать.", grammar: "Фраза 'Is there a waiting list?'", emoji: "🪑", answer: "Is there a waiting list?", difficult: false },
+        { situation: "Вам не нравится суп (слишком солёный).", task: "Вежливо сообщите официанту.", grammar: "Фраза 'I'm sorry, but this soup is too salty.'", emoji: "🍜", answer: "I'm sorry, but this soup is too salty.", difficult: false },
+        { situation: "Вы хотите заказать воду без газа.", task: "Сделайте заказ.", grammar: "I'd like still water, please.", emoji: "💧", answer: "I'd like still water, please.", difficult: false },
+        { situation: "Вы хотите попросить дополнительный соус.", task: "Вежливо спросите официанта.", grammar: "Could I get some extra sauce, please?", emoji: "🥫", answer: "Could I get some extra sauce, please?", difficult: false },
+        { situation: "Вы не знаете, какие блюда острые.", task: "Спросите официанта.", grammar: "Which dishes are spicy?", emoji: "🌶️", answer: "Which dishes are spicy?", difficult: false },
+        { situation: "Вы хотите забрать еду с собой.", task: "Скажите официанту.", grammar: "I'd like this to go, please.", emoji: "🛍️", answer: "I'd like this to go, please.", difficult: false },
+        { situation: "Вам нужна вилка (не принесли столовые приборы).", task: "Попросите вилку.", grammar: "Could I have a fork, please?", emoji: "🍴", answer: "Could I have a fork, please?", difficult: false },
+        { situation: "Вы хотите заказать десерт на двоих.", task: "Сделайте заказ.", grammar: "We'd like to share a cheesecake.", emoji: "🍰", answer: "We'd like to share a cheesecake, please.", difficult: false },
+        { situation: "Вы услышали специальное предложение дня.", task: "Спросите подробности.", grammar: "What is today's special?", emoji: "📢", answer: "What is today's special?", difficult: false },
+        { situation: "Вы хотите сделать комплимент шеф-повару.", task: "Скажите официанту.", grammar: "Please tell the chef the meal was delicious.", emoji: "👨‍🍳", answer: "Please tell the chef the meal was delicious.", difficult: false }
+    ];
+    const cafeDifficult = [
+        { situation: "Вы привели важного клиента в дорогой ресторан, и официант перепутал заказ.", task: "Вежливо, но твёрдо попросите заменить блюдо, сохраняя лицо.", grammar: "Фраза 'I'm afraid there's been a mistake. We ordered the steak, not the chicken.'", emoji: "🍽️", answer: "I'm afraid there's been a mistake. We ordered the steak, not the chicken.", difficult: true },
+        { situation: "У вас серьёзная аллергия на орехи, и вы хотите убедиться, что десерт безопасен.", task: "Задайте уточняющие вопросы о составе.", grammar: "Вопрос 'Could you please confirm that this dessert contains no nuts? It's a severe allergy.'", emoji: "⚠️", answer: "Could you please confirm that this dessert contains no nuts? It's a severe allergy.", difficult: true },
+        { situation: "Вы хотите забронировать столик на завтра с видом на море.", task: "Сделайте бронирование по телефону.", grammar: "Фраза 'I'd like to make a reservation for tomorrow at 7 PM with a sea view.'", emoji: "📞", answer: "I'd like to make a reservation for tomorrow at 7 PM with a sea view, please.", difficult: true },
+        { situation: "Вам принесли холодный суп, и вы хотите заменить его без скандала.", task: "Вежливо укажите на проблему и попросите заменить.", grammar: "Фраза 'Excuse me, this soup is cold. Could you please replace it?'", emoji: "🥣", answer: "Excuse me, this soup is cold. Could you please replace it?", difficult: true },
+        { situation: "Вы хотите предложить бариста улучшить рецепт кофе.", task: "Дайте конструктивную обратную связь.", grammar: "Фраза 'Have you ever considered adding a pinch of cinnamon? It might enhance the flavour.'", emoji: "☕", answer: "Have you ever considered adding a pinch of cinnamon? It might enhance the flavour.", difficult: true }
+    ];
+
+    // Путешествия: 20 обычных + 5 сложных
+    const travelBase = [
+        { situation: "Вы в аэропорту, ищете стойку регистрации.", task: "Спросите у сотрудника аэропорта.", grammar: "Вопрос 'Where is the check-in desk for flight...?'", emoji: "✈️", answer: "Where is the check-in desk for flight BA123?", difficult: false },
+        { situation: "Вы не знаете, сколько багажа можно взять бесплатно.", task: "Спросите на регистрации.", grammar: "What is the baggage allowance?", emoji: "🧳", answer: "What is the baggage allowance?", difficult: false },
+        { situation: "Ваш рейс задерживают.", task: "Уточните новое время вылета.", grammar: "Could you tell me the new departure time?", emoji: "⏰", answer: "Could you tell me the new departure time?", difficult: false },
+        { situation: "Вы хотите спросить, есть ли у вас проходной билет.", task: "Обратитесь к агенту.", grammar: "Do I need a connecting ticket?", emoji: "🎫", answer: "Do I need a connecting ticket?", difficult: false },
+        { situation: "Вы потеряли посадочный талон.", task: "Сообщите сотруднику.", grammar: "I've lost my boarding pass. What should I do?", emoji: "📄", answer: "I've lost my boarding pass. What should I do?", difficult: false },
+        { situation: "Вы хотите сесть у окна.", task: "Попросите на регистрации.", grammar: "Could I have a window seat, please?", emoji: "🪟", answer: "Could I have a window seat, please?", difficult: false },
+        { situation: "Вам нужно сдать тяжёлый чемодан.", task: "Спросите, есть ли ограничение по весу.", grammar: "Is there a weight limit for checked luggage?", emoji: "⚖️", answer: "Is there a weight limit for checked luggage?", difficult: false },
+        { situation: "Вы в поезде, ваше место занято.", task: "Вежливо скажите пассажиру.", grammar: "Excuse me, I think this is my seat.", emoji: "🚆", answer: "Excuse me, I think this is my seat.", difficult: false },
+        { situation: "Вы не понимаете объявление в аэропорту.", task: "Спросите сотрудника.", grammar: "Sorry, could you repeat the announcement?", emoji: "📢", answer: "Sorry, could you repeat the announcement?", difficult: false },
+        { situation: "Вы хотите обменять валюту.", task: "Спросите, где пункт обмена.", grammar: "Where can I exchange money?", emoji: "💱", answer: "Where can I exchange money?", difficult: false },
+        { situation: "Вы ищете выход на посадку (gate).", task: "Спросите у сотрудника.", grammar: "Could you tell me where gate B12 is?", emoji: "🚪", answer: "Could you tell me where gate B12 is?", difficult: false },
+        { situation: "Вы боитесь лететь, хотите успокоительное.", task: "Спросите у стюардессы.", grammar: "Do you have anything for anxiety?", emoji: "💊", answer: "Do you have anything for anxiety?", difficult: false },
+        { situation: "У вас аллергия на арахис.", task: "Предупредите стюардессу.", grammar: "I have a peanut allergy. Could you make a note?", emoji: "🥜", answer: "I have a peanut allergy. Could you make a note?", difficult: false },
+        { situation: "Вы хотите попросить подушку.", task: "Скажите стюардессе.", grammar: "Could I have a pillow, please?", emoji: "🛏️", answer: "Could I have a pillow, please?", difficult: false },
+        { situation: "Вы не знаете, как заполнить миграционную карту.", task: "Попросите помощи у бортпроводника.", grammar: "Could you help me fill out this form?", emoji: "📝", answer: "Could you help me fill out this form?", difficult: false },
+        { situation: "Вам нужно такси до отеля.", task: "Спросите в аэропорту.", grammar: "Where can I get a taxi to the city center?", emoji: "🚕", answer: "Where can I get a taxi to the city center?", difficult: false },
+        { situation: "Вы хотите арендовать машину.", task: "Направьтесь в стойку аренды.", grammar: "I'd like to rent a car for three days.", emoji: "🚗", answer: "I'd like to rent a car for three days.", difficult: false },
+        { situation: "Ваш багаж не прилетел.", task: "Обратитесь в службу Lost & Found.", grammar: "My luggage hasn't arrived. Could you help me?", emoji: "🧳", answer: "My luggage hasn't arrived. Could you help me?", difficult: false },
+        { situation: "Вы хотите спросить, есть ли Wi-Fi в самолёте.", task: "Спросите стюардессу.", grammar: "Is there Wi-Fi on this flight?", emoji: "📶", answer: "Is there Wi-Fi on this flight?", difficult: false },
+        { situation: "Вы не слышите объявление о посадке.", task: "Подойдите к информационной стойке.", grammar: "Could you announce the boarding again, please?", emoji: "🔊", answer: "Could you announce the boarding again, please?", difficult: false }
+    ];
+    const travelDifficult = [
+        { situation: "Ваш рейс отменили из-за погоды, и вам нужно быстро найти альтернативный рейс.", task: "Обратитесь к представителю авиакомпании и попросите перебронирование с объяснением срочности.", grammar: "Фраза 'My flight was cancelled. Could you rebook me on the next available flight? I have a connecting international flight.'", emoji: "🌧️", answer: "My flight was cancelled. Could you rebook me on the next available flight? I have a connecting international flight.", difficult: true },
+        { situation: "Вы потеряли паспорт перед вылетом и паникуете.", task: "Сообщите в аэропорту и узнайте процедуру.", grammar: "Вопрос 'I've lost my passport. Is there a lost and found office, and what should I do to still catch my flight?'", emoji: "🛂", answer: "I've lost my passport. Is there a lost and found office, and what should I do to still catch my flight?", difficult: true },
+        { situation: "Вы хотите повысить класс обслуживания за мили.", task: "Вежливо спросите на стойке регистрации.", grammar: "Фраза 'I'd like to upgrade to business class using my miles. Is that possible?'", emoji: "💺", answer: "I'd like to upgrade to business class using my miles. Is that possible?", difficult: true },
+        { situation: "Вы забыли визу в стране транзита, но у вас есть вид на жительство другой страны.", task: "Объясните ситуацию пограничнику.", grammar: "Фраза 'I don't have a visa for this country, but I have a residence permit for the Schengen area. Can I transit without a visa?'", emoji: "🛃", answer: "I don't have a visa for this country, but I have a residence permit for the Schengen area. Can I transit without a visa?", difficult: true },
+        { situation: "Вы хотите оформить страховой случай из-за украденного багажа.", task: "Обратитесь в страховую компанию по телефону, опишите ситуацию.", grammar: "Фраза 'I'd like to file a claim. My luggage was stolen at the airport. What documents do you need?'", emoji: "📄", answer: "I'd like to file a claim. My luggage was stolen at the airport. What documents do you need?", difficult: true }
+    ];
+
+    const fullSchool = [...schoolBase, ...schoolDifficult];
+    const fullCafe = [...cafeBase, ...cafeDifficult];
+    const fullTravel = [...travelBase, ...travelDifficult];
+
+    const THEMES = {
+        school: { name: "Школьная жизнь", cards: fullSchool },
+        cafe: { name: "В кафе", cards: fullCafe },
+        travel: { name: "Путешествия", cards: fullTravel }
+    };
+
+    let currentCards = [...fullSchool];
+    let currentIndex = 0;
+    let isFlipped = false; // отслеживаем состояние для сброса
+
+    // DOM элементы
+    const flipInner = document.getElementById('flipInner');
+    const cardEmoji = document.getElementById('cardEmoji');
+    const situationText = document.getElementById('situationText');
+    const taskText = document.getElementById('taskText');
+    const grammarText = document.getElementById('grammarText');
+    const backTextEl = document.getElementById('backText');
+    const cardCounterSpan = document.getElementById('cardCounter');
+    const progressFill = document.getElementById('progressFill');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const flipBtn = document.getElementById('flipBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const topicSelect = document.getElementById('topicSelect');
+    const flipCard = document.getElementById('flipCard');
+
+    function updateProgress() {
+        const total = currentCards.length;
+        const percent = ((currentIndex + 1) / total) * 100;
+        progressFill.style.width = `${percent}%`;
+        cardCounterSpan.innerText = `${currentIndex+1} / ${total}`;
+    }
+
+    function updateCardContent() {
+        const card = currentCards[currentIndex];
+        cardEmoji.innerText = card.emoji || "📌";
+        let taskHtml = card.task;
+        if (card.difficult) {
+            taskHtml = taskHtml + ' <span class="difficulty-badge">★ Сложное задание</span>';
+        }
+        situationText.innerText = card.situation;
+        taskText.innerHTML = taskHtml;
+        grammarText.innerText = card.grammar;
+        backTextEl.innerText = card.answer;
+        updateProgress();
+    }
+
+    // Функция переворота — добавляем/убираем класс .flipped
+    function toggleFlip() {
+        flipInner.classList.toggle('flipped');
+        isFlipped = flipInner.classList.contains('flipped');
+    }
+
+    // Сброс переворота (закрываем карточку)
+    function resetFlip() {
+        if (isFlipped) {
+            flipInner.classList.remove('flipped');
+            isFlipped = false;
+        }
+    }
+
+    function refreshCard(resetFlipState = true) {
+        updateCardContent();
+        if (resetFlipState) resetFlip();
+    }
+
+    function changeTopic(topicKey) {
+        currentCards = [...THEMES[topicKey].cards];
+        currentIndex = 0;
+        refreshCard(true);
+    }
+
+    function prevCard() {
+        if (currentCards.length === 0) return;
+        currentIndex = (currentIndex - 1 + currentCards.length) % currentCards.length;
+        refreshCard(true);
+    }
+    function nextCard() {
+        if (currentCards.length === 0) return;
+        currentIndex = (currentIndex + 1) % currentCards.length;
+        refreshCard(true);
+    }
+    function shuffleCards() {
+        const newArray = [...currentCards];
+        for (let i = newArray.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+        }
+        currentCards = newArray;
+        currentIndex = 0;
+        refreshCard(true);
+    }
+
+    // Обработчики событий
+    flipCard.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFlip();
+    });
+    flipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFlip();
+    });
+    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); prevCard(); });
+    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); nextCard(); });
+    shuffleBtn.addEventListener('click', (e) => { e.stopPropagation(); shuffleCards(); });
+    topicSelect.addEventListener('change', (e) => { changeTopic(e.target.value); });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { prevCard(); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { nextCard(); e.preventDefault(); }
+        else if (e.key === ' ' || e.key === 'Space' || e.key === 'ArrowUp') { toggleFlip(); e.preventDefault(); }
+    });
+
+    // Запуск
+    changeTopic('school');
+</script>
+</body>
+</html>
